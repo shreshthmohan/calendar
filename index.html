@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title></title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet" />
+    <style>
+      @media print {
+        .no-print {
+          display: none !important;
+        }
+        .calendar-page {
+          page-break-after: always;
+        }
+        .calendar-page:last-child {
+          page-break-after: avoid;
+        }
+        @page {
+          size: A4 landscape;
+          margin: 10mm;
+        }
+        body {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+      }
+      .day-num {
+        font-family: "Bebas Neue", sans-serif;
+        position: absolute;
+        right: 3px;
+        top: 0;
+        bottom: 0;
+        display: flex;
+        align-items: center;
+        line-height: 1;
+      }
+    </style>
+  </head>
+  <body class="bg-gray-100">
+    <!-- Controls -->
+    <div class="no-print max-w-xl mx-auto mt-10 p-6 bg-white rounded-lg shadow">
+      <h1 class="text-2xl font-bold mb-6">Calendar Printout Generator</h1>
+      <div class="flex gap-4 mb-4">
+        <div class="flex-1">
+          <label class="block text-sm font-medium text-gray-700 mb-1">Start Month</label>
+          <input type="month" id="startMonth" class="w-full border border-gray-300 rounded px-3 py-2" />
+        </div>
+        <div class="flex-1">
+          <label class="block text-sm font-medium text-gray-700 mb-1">End Month</label>
+          <input type="month" id="endMonth" class="w-full border border-gray-300 rounded px-3 py-2" />
+        </div>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="generate()" class="bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700">
+          Generate
+        </button>
+        <button
+          onclick="window.print()"
+          id="printBtn"
+          class="bg-gray-800 text-white px-5 py-2 rounded hover:bg-gray-900 hidden"
+        >
+          Print
+        </button>
+      </div>
+    </div>
+
+    <!-- Calendar output -->
+    <div id="output" class="mt-8 print:mt-0"></div>
+
+    <script>
+      const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      const MONTH_NAMES = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+      ];
+
+      // Set defaults: current month to 3 months from now
+      const now = new Date();
+      const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      document.getElementById("startMonth").value = fmt(now);
+      document.getElementById("endMonth").value = `${now.getFullYear()}-12`;
+
+      function generate() {
+        const [sy, sm] = document.getElementById("startMonth").value.split("-").map(Number);
+        const [ey, em] = document.getElementById("endMonth").value.split("-").map(Number);
+
+        if (!sy || !ey) return;
+
+        const months = [];
+        let y = sy,
+          m = sm;
+        while (y < ey || (y === ey && m <= em)) {
+          months.push({ year: y, month: m });
+          m++;
+          if (m > 12) {
+            m = 1;
+            y++;
+          }
+        }
+
+        if (months.length === 0 || months.length > 24) {
+          alert("Please select a valid range (max 24 months).");
+          return;
+        }
+
+        const output = document.getElementById("output");
+        output.innerHTML = months.map(({ year, month }) => buildMonth(year, month)).join("");
+        document.getElementById("printBtn").classList.remove("hidden");
+      }
+
+      function buildMonth(year, month) {
+        // month is 1-based
+        const firstDay = new Date(year, month - 1, 1).getDay(); // 0=Sun
+        // Convert to Mon=0 .. Sun=6
+        const startOffset = (firstDay + 6) % 7;
+        const daysInMonth = new Date(year, month, 0).getDate();
+        const numRows = Math.ceil((startOffset + daysInMonth) / 7);
+        const totalCells = numRows * 7;
+
+        let cells = "";
+        for (let i = 0; i < totalCells; i++) {
+          const dayNum = i - startOffset + 1;
+          const isValid = dayNum >= 1 && dayNum <= daysInMonth;
+          const isSunday = i % 7 === 6;
+          const isSaturday = i % 7 === 5;
+          const isWeekend = isSunday || isSaturday;
+
+          cells += `
+          <div class="border border-gray-300 relative ${isWeekend ? "bg-gray-50" : ""}">
+            ${
+              isValid
+                ? `<span class="day-num text-gray-200" style="font-size: calc((170mm - 2rem) / ${numRows} - 16px);">${dayNum}</span>`
+                : ""
+            }
+          </div>`;
+        }
+
+        return `
+        <div class="calendar-page bg-white w-[277mm] h-[190mm] mx-auto p-4 mb-2 shadow print:shadow-none print:mb-0 print:p-0 print:pt-12 flex flex-col overflow-hidden box-border">
+          <h2 class="text-xl font-bold mb-1 text-center shrink-0">${MONTH_NAMES[month - 1]} ${year}</h2>
+          <div class="grid grid-cols-7 flex-1" style="grid-template-rows: auto repeat(${numRows}, 1fr);">
+            ${DAYS.map((d) => `<div class="text-center text-base font-bold text-gray-500 border border-gray-300 bg-gray-100 leading-tight py-px">${d}</div>`).join("")}
+            ${cells}
+          </div>
+        </div>`;
+      }
+
+      // Generate on load
+      generate();
+    </script>
+  </body>
+</html>
